@@ -39,7 +39,7 @@ sealed class PacketPanel : UserControl
         if (Visible && _stale) Render();
     }
 
-    static string Name(Device d) => d == null ? "" : d.IsHost ? d.Name : d.Hostname;
+    static string DevName(Device d) => d == null ? "" : d.IsHost ? d.Name : d.Hostname;
 
     void Render()
     {
@@ -50,23 +50,23 @@ sealed class PacketPanel : UserControl
         void Add(WalkResult w, string dir)
         {
             var g = new ListViewItem(dir) { ForeColor = Theme.Muted };
-            g.SubItems.Add(dir == "行き" ? $"{Name(_from)} → {_dst}" : $"{_dst} → {Name(_from)}");
+            g.SubItems.Add(dir == "行き" ? $"{DevName(_from)} → {_dst}" : $"{_dst} → {DevName(_from)}");
             _list.Items.Add(g);
             int n = 1;
             foreach (var h in w.Hops)
             {
                 var it = new ListViewItem(n++.ToString());
-                it.SubItems.Add(Name(h.Dev));
+                it.SubItems.Add(DevName(h.Dev));
                 it.SubItems.Add(h.In?.Short ?? "");
                 it.SubItems.Add(h.Out?.Short ?? "");
-                it.SubItems.Add(string.Join(" → ", h.L2.Select(x => $"{Name(x.Sw)}({x.In?.Short}→{x.Out?.Short} VLAN{x.Vlan})")));
+                it.SubItems.Add(string.Join(" → ", h.L2.Select(x => $"{DevName(x.Sw)}({x.In?.Short}→{x.Out?.Short} VLAN{x.Vlan})")));
                 it.SubItems.Add(h.Note ?? "");
                 _list.Items.Add(it);
             }
             if (!w.Delivered)
             {
                 var it = new ListViewItem("✕") { ForeColor = Theme.Bad };
-                it.SubItems.Add(Name(w.FailAt));
+                it.SubItems.Add(DevName(w.FailAt));
                 it.SubItems.Add(""); it.SubItems.Add(""); it.SubItems.Add("");
                 it.SubItems.Add(w.Fail ?? "届かなかった");
                 _list.Items.Add(it);
@@ -78,7 +78,7 @@ sealed class PacketPanel : UserControl
         bool ok = _fwd.Delivered && (_back == null || _back.Delivered);
         _head.ForeColor = ok ? Theme.Good : Theme.Bad;
         _head.Text = ok
-            ? $"✔ {Name(_from)} → {_dst}: 相手に届き、応答も戻ってきました(ホップ数 {_fwd.Hops.Count}、往復 約 {(_fwd.Latency + (_back?.Latency ?? 0)):0.#} ms)"
-            : $"✕ {Name(_from)} → {_dst}: {(!_fwd.Delivered ? $"行きのパケットが {Name(_fwd.FailAt)} で止まりました。{_fwd.Fail}" : $"相手には届きましたが、応答が {Name(_back?.FailAt)} で止まりました。{_back?.Fail}")}";
+            ? $"✔ {DevName(_from)} → {_dst}: 相手に届き、応答も戻ってきました(ホップ数 {_fwd.Hops.Count}、往復 約 {(_fwd.Latency + (_back?.Latency ?? 0)):0.#} ms)"
+            : $"✕ {DevName(_from)} → {_dst}: {(!_fwd.Delivered ? $"行きのパケットが {DevName(_fwd.FailAt)} で止まりました。{_fwd.Fail}" : $"相手には届きましたが、応答が {DevName(_back?.FailAt)} で止まりました。{_back?.Fail}")}";
     }
 }

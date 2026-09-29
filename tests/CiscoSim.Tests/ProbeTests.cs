@@ -30,6 +30,21 @@ public class ProbeTests
                 }
                 continue;
             }
+            if (line.StartsWith("#"))
+            {
+                // #機器 宛先 ポート → TCP 接続の行きと帰り
+                var t = line[1..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                lab.Net.PacketTraced += (f, b, _, _) =>
+                {
+                    foreach (var w in new[] { f, b }.Where(x => x != null))
+                    {
+                        sb.AppendLine($"### tcp delivered={w.Delivered} to={w.To?.Name} fail={w.Fail} at={w.FailAt?.Name}");
+                        foreach (var h in w.Hops) sb.AppendLine($"    {h.Dev?.Name} in={h.In?.Name} out={h.Out?.Name} {h.Note}");
+                    }
+                };
+                sb.AppendLine($"result={lab.Net.TcpConnect(lab[t[0]], Ip.Parse(t[1]), int.Parse(t[2]))}");
+                continue;
+            }
             var (dv, cmd) = LabContext.Split(line);
             if (dv != null) cur = dv;
             if (cur == null) continue;

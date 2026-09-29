@@ -263,7 +263,7 @@ public static partial class IosShow
         c.W(sb.ToString());
     }
 
-    public static Mac VpcSysMac(Device nx) => new(0x002304EEBE00UL | (ulong)((nx.Cfg.VpcDomain?.Id ?? 0) & 0xFF));
+    public static Mac VpcSysMac(Device nx) => new(0x002304EEBE00UL | (ulong)(uint)((nx.Cfg.VpcDomain?.Id ?? 0) & 0xFF));
 
     public static void LacpSysId(CmdCtx c) => c.Wl($"{c.Dev.Cfg.LacpSystemPriority ?? 32768}, {c.Dev.BaseMac}");
 

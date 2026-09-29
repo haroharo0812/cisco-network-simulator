@@ -57,6 +57,7 @@ public static class AsaRun
         sb.Append($"ASA Version {d.P.SwVersion} \n!\n");
         sb.Append($"hostname {d.Hostname}\n");
         if (c.DomainName != null) sb.Append($"domain-name {c.DomainName}\n");
+        if (c.TzName != null) sb.Append($"clock timezone {c.TzName} {c.TzHours}{(c.TzMins != 0 ? " " + c.TzMins : "")}\n");
         if (a.EnablePasswordHash != null) sb.Append($"enable password {(forStartup ? a.EnablePasswordHash : "*****")} pbkdf2\n");
         sb.Append("service-module 0 keepalive-timeout 4\nservice-module 0 keepalive-counter 6\nnames\nno mac-address auto\n\n");
         foreach (var i in d.Live.Where(i => i.Kind is IfKind.Physical or IfKind.Mgmt).OrderBy(i => i.Kind == IfKind.Mgmt ? 1 : 0).ThenBy(IosRun.SortKey))

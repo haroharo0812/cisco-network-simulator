@@ -95,7 +95,7 @@ public class NetworkTests
         var lab = new LabContext();
         lab.Fault("CUT HQ-DIST-01 HundredGigE1/0/51");
         lab.Fault("CUT HQ-DIST-01 HundredGigE1/0/52");
-        Assert.True(lab["HQ-DIST-02"].Op.Hsrp.Any(h => h.Iface.Num == "10" && h.State == "Active"));
+        Assert.Contains(lab["HQ-DIST-02"].Op.Hsrp, h => h.Iface.Num == "10" && h.State == "Active");
     }
 
     [Fact]
@@ -103,8 +103,8 @@ public class NetworkTests
     {
         var lab = new LabContext();
         lab.RunScript("HQ-DIST-02: configure terminal\nHQ-DIST-02: interface Vlan20\nHQ-DIST-02: standby 20 authentication md5 key-string Wrong\nHQ-DIST-02: end");
-        Assert.True(lab["HQ-DIST-01"].Op.Hsrp.Any(h => h.Iface.Num == "20" && h.State == "Active"));
-        Assert.True(lab["HQ-DIST-02"].Op.Hsrp.Any(h => h.Iface.Num == "20" && h.State == "Active"));
+        Assert.Contains(lab["HQ-DIST-01"].Op.Hsrp, h => h.Iface.Num == "20" && h.State == "Active");
+        Assert.Contains(lab["HQ-DIST-02"].Op.Hsrp, h => h.Iface.Num == "20" && h.State == "Active");
         Assert.Contains("%HSRP-4-BADAUTH", lab.Run("HQ-DIST-01", "show logging | include HSRP"));
     }
 
@@ -176,7 +176,7 @@ public class NetworkTests
     {
         var lab = new LabContext();
         lab.RunScript("BR2-RTR: configure terminal\nBR2-RTR: router bgp 65012\nBR2-RTR: neighbor 172.16.12.2 remote-as 64601\nBR2-RTR: end");
-        Assert.False(lab["BR2-RTR"].Op.Bgp.Sessions.Any(s => s.Established));
+        Assert.DoesNotContain(lab["BR2-RTR"].Op.Bgp.Sessions, s => s.Established);
         Assert.False(Reach(lab, "PC-BR2-01", "10.2.100.10"));
     }
 

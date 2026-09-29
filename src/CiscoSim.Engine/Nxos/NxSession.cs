@@ -89,10 +89,6 @@ public sealed partial class IosSession
         if (lines.Count > 0 && lines[^1] == "") lines.RemoveAt(lines.Count - 1);
         var rest = toks.Count > 1 ? pipe[toks[1].Start..].Trim() : null;
         var sb = new StringBuilder();
-        Regex Re(string s)
-        {
-            try { return new Regex(s ?? ".*"); } catch { return null; }
-        }
         switch (cmd)
         {
             case "no-more":

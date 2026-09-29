@@ -94,7 +94,8 @@ public sealed class HostShell : Terminal
         if (port > 0)
         {
             bool ok = src != null && Net.TcpConnect(Dev, ip, port);
-            var target = Net.OwnerOf(ip, "");
+            // 宛先が NAT の公開アドレスでもよいように、パケットが実際に届いた機器で判定する
+            var target = ok ? Net.LastTrace?.To : null;
             bool listening = ok && target != null && (target.IsHost ? port is 80 or 443 or 445 or 3389 or 53 or 88 or 389 : port is 22 or 443);
             if (!listening) sb.Insert(0, $"警告: TCP connect to ({ip} : {port}) failed\n");
             sb.Append($"RemotePort       : {port}\nInterfaceAlias   : {Dev.Host.AdapterName}\nSourceAddress    : {src}\nTcpTestSucceeded : {(listening ? "True" : "False")}\n\n");

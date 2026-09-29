@@ -64,12 +64,6 @@ public sealed partial class Network
         return p.Dev.Cfg.StpBpdufilterDefault && IsEdgeCfg(p);
     }
 
-    sealed class StpLink
-    {
-        public Iface A, B;          // それぞれの機器の論理ポート
-        public int V;
-    }
-
     /// <summary>全 VLAN の STP を計算する。err-disable が発生したら true。</summary>
     bool Stp()
     {
@@ -94,8 +88,6 @@ public sealed partial class Network
         foreach (var v in allVlans)
         {
             var parts = sws.Where(d => StpOnVlan(d, v) && VlanActive(d, v)).ToList();
-            // BPDU をやり取りするリンク
-            var links = new List<StpLink>();
             var portsOf = new Dictionary<Device, List<Iface>>();
             foreach (var d in parts)
             {

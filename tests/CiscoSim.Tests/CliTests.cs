@@ -317,6 +317,19 @@ public class CliTests
     }
 
     [Fact]
+    public void WindowsTestNetConnectionThroughPat()
+    {
+        var (lab, run) = On("PC-SALES-01");
+        run("powershell");
+        // 宛先はインターネット上のサーバー。ASA の PAT を通って TCP 80 に接続できる
+        var o = run("Test-NetConnection 192.0.2.100 -Port 80");
+        Assert.Contains("TcpTestSucceeded : True", o);
+        Assert.Contains("TcpTestSucceeded : False", run("Test-NetConnection 192.0.2.100 -Port 23"));
+        var fw = lab.Run("HQ-FW-01", "show conn");
+        Assert.Contains("192.0.2.100:80", fw);
+    }
+
+    [Fact]
     public void WindowsTracertThroughAsaHidesFirewall()
     {
         var (_, run) = On("PC-SALES-01");

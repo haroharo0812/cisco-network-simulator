@@ -59,7 +59,7 @@ sealed class TopologyPanel : Control
         return new RectangleF(c.X - s.Width / 2, c.Y - s.Height / 2, s.Width, s.Height);
     }
 
-    IEnumerable<Device> Visible => Net.Devices.Where(d => !d.Hidden || d.Ifaces.Any(i => i.Link != null));
+    IEnumerable<Device> Shown => Net.Devices.Where(d => !d.Hidden || d.Ifaces.Any(i => i.Link != null));
 
     // ======================= 描画 =======================
     static readonly Dictionary<string, Color> SiteColors = new()
@@ -85,14 +85,14 @@ sealed class TopologyPanel : Control
         DrawSites(g);
         DrawLinks(g);
         DrawTrace(g);
-        foreach (var d in Visible) DrawDevice(g, d);
+        foreach (var d in Shown) DrawDevice(g, d);
         DrawLegend(g);
     }
 
     void DrawSites(Graphics g)
     {
         using var f = Theme.Ui(9f, FontStyle.Bold);
-        foreach (var grp in Visible.GroupBy(d => d.Site))
+        foreach (var grp in Shown.GroupBy(d => d.Site))
         {
             var rs = grp.Select(IconRect).ToList();
             float x0 = rs.Min(r => r.X) - 26, y0 = rs.Min(r => r.Y) - 22, x1 = rs.Max(r => r.Right) + 26, y1 = rs.Max(r => r.Bottom) + 30;
@@ -289,7 +289,7 @@ sealed class TopologyPanel : Control
     }
 
     // ======================= マウス =======================
-    Device HitDevice(Point p) => Visible.LastOrDefault(d => { var r = IconRect(d); r.Inflate(8, 10); return r.Contains(p); });
+    Device HitDevice(Point p) => Shown.LastOrDefault(d => { var r = IconRect(d); r.Inflate(8, 10); return r.Contains(p); });
 
     Link HitLink(Point p)
     {

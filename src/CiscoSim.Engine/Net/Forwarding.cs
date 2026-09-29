@@ -125,14 +125,23 @@ public sealed partial class Network
     {
         var src = SourceFor(from, "", dst);
         if (src == null) return false;
-        var p = new Packet { Src = src.Value, Dst = dst, Proto = "tcp", ProtoNum = 6, SPort = 49152 + _rng.Next(0, 16000), DPort = dport, Size = 60, Ttl = from.IsHost ? 128 : 255 };
-        var fwd = Walk(from, p, sideEffects: true);
-        LastTrace = fwd;
-        if (!fwd.Delivered) { PacketTraced?.Invoke(fwd, null, from, dst); Changed?.Invoke(); return false; }
-        var back = Reply(fwd, p, sideEffects: true);
-        PacketTraced?.Invoke(fwd, back, from, dst);
-        Changed?.Invoke();
-        return back.Delivered && back.To == from;
+        int sport = 49152 + _rng.Next(0, 16000);
+        // SYN は応答がなければ再送される。途中の機器が ARP 解決中で 1 つ目を捨てても、再送で接続できる
+        for (int attempt = 0; ; attempt++)
+        {
+            var p = new Packet { Src = src.Value, Dst = dst, Proto = "tcp", ProtoNum = 6, SPort = sport, DPort = dport, Size = 60, Ttl = from.IsHost ? 128 : 255 };
+            var fwd = Walk(from, p, sideEffects: true);
+            LastTrace = fwd;
+            WalkResult back = fwd.Delivered ? Reply(fwd, p, sideEffects: true) : null;
+            bool ok = back != null && back.Delivered && back.To == from;
+            bool arp = !fwd.Delivered ? fwd.ArpDrop : !ok && back.ArpDrop;
+            if (ok || !arp || attempt == 2)
+            {
+                PacketTraced?.Invoke(fwd, back, from, dst);
+                Changed?.Invoke();
+                return ok;
+            }
+        }
     }
 
     public bool ProbeTcp(Device from, Ip src, Ip dst, int dport, int fromPort = 0)

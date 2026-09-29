@@ -417,7 +417,8 @@ public static partial class NxShow
             if (only != null && i != only) continue;
             string st = i.AdminDown ? "disabled" : i.ErrDisabled != null ? "err-disabled" : i.Op.VpcSuspended || i.Op.ChFlag == 's' ? "suspnd" : i.Op.PhyUp ? "connected" : i.Link == null && i.Spec?.Media == null ? "sfpAbsent" : "notconnec";
             var vlan = i.Kind == IfKind.Mgmt ? "routed" : !i.IsSwitchport ? "routed" : i.Cfg.Mode == SwMode.Trunk ? "trunk" : i.Cfg.AccessVlan.ToString();
-            var type = i.Kind == IfKind.Mgmt ? "--" : i.Kind == IfKind.PortChannel ? "--" : i.Transceiver != null ? "10/25Gbase-SR" : "--";
+            var x = i.Transceiver ?? "";
+            var type = i.Kind is IfKind.Mgmt or IfKind.PortChannel || x == "" ? "--" : x.Contains("100G") ? "100Gbase-SR4" : x.Contains("40G") ? "40Gbase-SR4" : x.Contains("25G") ? "25Gbase-SR" : x.Contains("10G") ? "10Gbase-SR" : "1000base-SX";
             var name = i.Cfg.Description ?? "--";
             if (name.Length > 18) name = name[..18];
             var dup = i.Op.PhyUp ? "full" : "auto";
