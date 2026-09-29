@@ -281,7 +281,7 @@ public static class AsaShow
         var d = c.Dev; var a = c.Cfg.Asa; var now = c.Net.Now;
         c.Net.ExpireConns(d);
         var statics = a.Objects.Values.Where(o => o.NatType == "static").ToList();
-        var pats = d.St.Conns.Where(x => x.Mapped != null && x.Mapped != x.Src + ":" + x.SPort).ToList();
+        var pats = d.St.Nat.Where(x => !x.Static).ToList();
         int n = statics.Count + pats.Count;
         var sb = new StringBuilder($"{n} in use, {Math.Max(n, n + 3)} most used\n");
         if (c.A.Has("count")) { c.W(sb.ToString()); return; }
@@ -294,8 +294,9 @@ public static class AsaShow
         }
         foreach (var x in pats)
         {
-            var parts = x.Mapped.Split(':');
-            sb.Append($"{x.Proto.ToUpperInvariant()} PAT from {x.InIf}:{x.Src}/{x.SPort} to {x.OutIf}:{parts[0]}/{parts[1]} flags ri idle {Idle(now - x.Created)} timeout 0:00:30\n");
+            var inIf = d.Live.FirstOrDefault(i => i.Cfg.Nameif != null && i.OnSubnet(x.InLocal))?.Cfg.Nameif ?? "inside";
+            var outIf = d.Live.FirstOrDefault(i => i.Cfg.Nameif != null && i.OwnsIp(x.InGlobal))?.Cfg.Nameif ?? "outside";
+            sb.Append($"{x.Proto.ToUpperInvariant()} PAT from {inIf}:{x.InLocal}/{x.InLocalPort} to {outIf}:{x.InGlobal}/{x.InGlobalPort} flags ri idle {Idle(now - x.Used)} timeout 0:00:30\n");
         }
         c.W(sb.ToString());
     }

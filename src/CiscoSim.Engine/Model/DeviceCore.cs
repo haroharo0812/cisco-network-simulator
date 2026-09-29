@@ -22,6 +22,7 @@ public sealed class Device
     public string Role;                // 表示用の役割
     public float X, Y;                 // トポロジー図の座標(0-1)
     public bool CarrierOwned;          // 通信事業者・ISP の機器(学習者が触る想定ではない)
+    public bool Hidden;                // 障害注入でだけ現れる機器(持ち込みスイッチ)。ケーブルがつながっているときだけ図に出す
     public int Index;
     public DateTime LastConfigChange;
     public string LastConfigBy = "netadmin";

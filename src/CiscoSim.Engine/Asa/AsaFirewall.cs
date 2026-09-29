@@ -39,7 +39,7 @@ public sealed partial class Network
         ExpireConns(fw);
         if (inName == null) { r.Fail = $"{inIf.Name} に nameif がないので破棄"; hop.Note = r.Fail; return r; }
         // 戻りの通信(接続表に一致)
-        var conn = fw.St.Conns.FirstOrDefault(c => c.Proto == p.Proto && c.OutIf == inName && c.Dst == p.Src && MappedSrcMatch(fw, c, p));
+        var conn = fw.St.Conns.Concat(_tmpConn.Where(x => x.Dev == fw).Select(x => x.C)).FirstOrDefault(c => c.Proto == p.Proto && c.OutIf == inName && c.Dst == p.Src && MappedSrcMatch(fw, c, p));
         Ip realDst = p.Dst;
         if (conn != null)
         {
@@ -143,7 +143,17 @@ public sealed partial class Network
                 else if (a.Objects.TryGetValue(o.NatTarget ?? "", out var mo)) mapped = mo.A;
                 else continue;
                 p.Src = mapped;
-                if (side) o.TranslateHits++;
+                if (side)
+                {
+                    o.TranslateHits++;
+                    // 変換表(xlate)。PAT は通信が終わっても timeout pat-xlate(30 秒)残る
+                    if (o.NatType == "dynamic")
+                    {
+                        var xp = p.Proto == "icmp" ? p.IcmpId : p.SPort;
+                        fw.St.Nat.RemoveAll(x => x.Proto == p.Proto && x.InLocal == src0 && x.InLocalPort == sport0);
+                        fw.St.Nat.Add(new NatEntry { Proto = p.Proto, InLocal = src0, InLocalPort = sport0, InGlobal = p.Src, InGlobalPort = xp, OutLocal = p.Dst, OutGlobal = p.Dst, Created = Now, Used = Now });
+                    }
+                }
                 if (o.NatType == "dynamic")
                 {
                     int port = sport0;
@@ -157,6 +167,8 @@ public sealed partial class Network
             }
             // 接続表(ICMP は inspect icmp のときだけ状態を持つ)
             bool stateful = p.Proto is "tcp" or "udp" || p.Proto == "icmp" && p.IcmpType == 8 && a.Inspect.Contains("icmp");
+            if (stateful && !side)
+                _tmpConn.Add((fw, new AsaConn { Proto = p.Proto, InIf = inName, OutIf = outName, Src = src0, SPort = sport0, Dst = p.Dst, DPort = p.Proto == "icmp" ? p.IcmpId : p.DPort, Created = Now, Mapped = p.Src + ":" + (p.Proto == "icmp" ? p.IcmpId : p.SPort) }));
             if (stateful && side)
             {
                 fw.St.Conns.RemoveAll(c => c.Proto == p.Proto && c.Src == src0 && c.Dst == p.Dst && c.SPort == sport0);
@@ -180,11 +192,15 @@ public sealed partial class Network
         return r;
     }
 
+    /// <summary>到達確認(Probe)の間だけ使う一時的な接続表。</summary>
+    readonly List<(Device Dev, AsaConn C)> _tmpConn = new();
+
     /// <summary>接続表の期限切れを消す(ICMP 2 秒、UDP 2 分、TCP 1 時間 — 既定の timeout)。</summary>
     public void ExpireConns(Device fw)
     {
         var now = Now;
         fw.St.Conns.RemoveAll(c => (now - c.Created).TotalSeconds > (c.Proto == "icmp" ? 2 : c.Proto == "udp" ? 120 : 3600));
+        fw.St.Nat.RemoveAll(x => !x.Static && (now - x.Used).TotalSeconds > 30 && !fw.St.Conns.Any(c => c.Src == x.InLocal && c.SPort == x.InLocalPort && c.Proto == x.Proto));
     }
 
     bool MappedSrcMatch(Device fw, AsaConn c, Packet p)

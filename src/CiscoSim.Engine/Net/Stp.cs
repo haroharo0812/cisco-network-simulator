@@ -75,6 +75,21 @@ public sealed partial class Network
     {
         bool err = false;
         var sws = Devices.Where(StpRuns).ToList();
+        // BPDU ガード: PortFast(エッジ)のポートで、STP を動かしている相手のスイッチ・ポートから BPDU が届く(VLAN は問わない)
+        foreach (var d in sws)
+            foreach (var p in L2Ports(d).Where(p => p.Op.PhyUp && p.ErrDisabled == null && IsEdgeCfg(p) && BpduGuardOn(p) && !BpduFilterOn(p)).ToList())
+            {
+                var peerSw = Attachments(p).Select(a => a.Peer).FirstOrDefault(x => x.IsSwitchport && StpRuns(x.Dev) && !BpduFilterOn(x) && x.Dev.Cfg.Vlans.Keys.Any(v => VlanActive(x.Dev, v) && StpOnVlan(x.Dev, v)));
+                if (peerSw == null) continue;
+                var phys = p.Kind == IfKind.PortChannel ? p.Op.Members : new List<Iface> { p };
+                foreach (var m in phys) { m.ErrDisabled = "bpduguard"; m.ErrDisabledAt = Now; }
+                if (p.Kind == IfKind.PortChannel) { p.ErrDisabled = "bpduguard"; p.ErrDisabledAt = Now; }
+                Syslog(d, "SPANTREE-2-BLOCK_BPDUGUARD", $"Received BPDU on port {p.Name} with BPDU Guard enabled. Disabling port.",
+                    $"{d.Hostname} {p.Short}: PortFast のポートで BPDU を受信しました({peerSw.Dev.Hostname} がつながれた)。BPDU ガードによりポートを停止します", "ERROR");
+                Syslog(d, "PM-4-ERR_DISABLE", $"bpduguard error detected on {p.Short}, putting {p.Short} in err-disable state");
+                err = true;
+            }
+        if (err) return true;
         var allVlans = sws.SelectMany(d => d.Cfg.Vlans.Keys.Where(v => VlanActive(d, v))).Distinct().OrderBy(v => v).ToList();
         foreach (var v in allVlans)
         {
@@ -111,6 +126,7 @@ public sealed partial class Network
                                 inconsistent[p] = "*PVID_Inc";
                             continue;
                         }
+                        if (!parts.Contains(peer.Dev) || !CarriedVlans(peer).Contains(v)) continue;
                         bpduFrom[p] = peer;
                     }
                 }

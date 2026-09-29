@@ -46,6 +46,9 @@ public static class Topology
         n.AddDevice("PC-BR1-01", "PC", "大阪支店", "支店 PC(VLAN 10)", 0.08f, 0.62f);
         n.AddDevice("PC-BR2-01", "PC", "名古屋支店", "支店 PC", 0.14f, 0.20f);
         n.AddDevice("INET-SRV", "SERVER", "インターネット", "外部の Web サーバー", 0.97f, 0.20f);
+        // 障害注入用: 社員が持ち込んだ家庭用スイッチ(工場出荷時の設定のまま STP を動かしている)
+        var rogue = n.AddDevice("ROGUE-SW", "C9200L-24P-4G", "東京本社", "持ち込みスイッチ(無許可)", 0.46f, 0.97f);
+        rogue.Hidden = true;
 
         // ---------------- 配線 ----------------
         void C(string a, string ia, string b, string ib, string cable = null) => n.Connect(n[a], ia, n[b], ib, cable);

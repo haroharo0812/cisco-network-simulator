@@ -448,6 +448,8 @@ public static partial class IosShow
     {
         var d = c.Dev;
         var type = c.A.Str("type");
+        var lsid = c.A.IpOpt("lsid");
+        bool Want(Lsa l) => lsid == null || l.LsId == lsid;
         var sb = new StringBuilder();
         var now = c.Net.Now;
         foreach (var p in d.Op.Ospf.Values)
@@ -458,19 +460,19 @@ public static partial class IosShow
                 var aid = p.Ifs.FirstOrDefault(i => i.Area.V == area)?.Area ?? new AreaId(area);
                 if (type == null)
                 {
-                    var r = lsas.Where(l => l.Type == 1).OrderBy(l => l.LsId).ToList();
+                    var r = lsas.Where(l => l.Type == 1 && Want(l)).OrderBy(l => l.LsId).ToList();
                     if (r.Count > 0)
                     {
                         sb.Append($"\n\t\tRouter Link States (Area {aid})\n\nLink ID         ADV Router      Age         Seq#       Checksum Link count\n");
                         foreach (var l in r) sb.Append($"{Pad(l.LsId.ToString(), 16)}{Pad(l.Adv.ToString(), 16)}{Pad(l.Age(now).ToString(), 12)}0x{l.Seq:X8} 0x{l.Checksum:X6} {l.Links.Count}\n");
                     }
-                    var n = lsas.Where(l => l.Type == 2).OrderBy(l => l.LsId).ToList();
+                    var n = lsas.Where(l => l.Type == 2 && Want(l)).OrderBy(l => l.LsId).ToList();
                     if (n.Count > 0)
                     {
                         sb.Append($"\n\t\tNet Link States (Area {aid})\n\nLink ID         ADV Router      Age         Seq#       Checksum\n");
                         foreach (var l in n) sb.Append($"{Pad(l.LsId.ToString(), 16)}{Pad(l.Adv.ToString(), 16)}{Pad(l.Age(now).ToString(), 12)}0x{l.Seq:X8} 0x{l.Checksum:X6}\n");
                     }
-                    var s = lsas.Where(l => l.Type == 3).OrderBy(l => l.LsId).ToList();
+                    var s = lsas.Where(l => l.Type == 3 && Want(l)).OrderBy(l => l.LsId).ToList();
                     if (s.Count > 0)
                     {
                         sb.Append($"\n\t\tSummary Net Link States (Area {aid})\n\nLink ID         ADV Router      Age         Seq#       Checksum\n");
@@ -486,7 +488,7 @@ public static partial class IosShow
                 else if (type == "router")
                 {
                     sb.Append($"\n\t\tRouter Link States (Area {aid})\n\n");
-                    foreach (var l in lsas.Where(l => l.Type == 1).OrderBy(l => l.LsId))
+                    foreach (var l in lsas.Where(l => l.Type == 1 && Want(l)).OrderBy(l => l.LsId))
                     {
                         sb.Append($"  LS age: {l.Age(now)}\n  Options: (No TOS-capability, DC)\n  LS Type: Router Links\n  Link State ID: {l.LsId}\n  Advertising Router: {l.Adv}\n  LS Seq Number: {l.Seq:X8}\n  Checksum: 0x{l.Checksum:X}\n  Length: {24 + 12 * l.Links.Count}\n");
                         if (l.B) sb.Append("  Area Border Router\n");
@@ -507,7 +509,7 @@ public static partial class IosShow
                 else if (type == "network")
                 {
                     sb.Append($"\n\t\tNet Link States (Area {aid})\n\n");
-                    foreach (var l in lsas.Where(l => l.Type == 2).OrderBy(l => l.LsId))
+                    foreach (var l in lsas.Where(l => l.Type == 2 && Want(l)).OrderBy(l => l.LsId))
                     {
                         sb.Append($"  LS age: {l.Age(now)}\n  Options: (No TOS-capability, DC)\n  LS Type: Network Links\n  Link State ID: {l.LsId} (address of Designated Router)\n  Advertising Router: {l.Adv}\n  LS Seq Number: {l.Seq:X8}\n  Checksum: 0x{l.Checksum:X}\n  Length: {24 + 4 * l.Attached.Count}\n  Network Mask: /{l.Mask.MaskLen()}\n");
                         foreach (var a in l.Attached) sb.Append($"\tAttached Router: {a}\n");
@@ -517,16 +519,16 @@ public static partial class IosShow
                 else if (type == "summary")
                 {
                     sb.Append($"\n\t\tSummary Net Link States (Area {aid})\n\n");
-                    foreach (var l in lsas.Where(l => l.Type == 3).OrderBy(l => l.LsId))
+                    foreach (var l in lsas.Where(l => l.Type == 3 && Want(l)).OrderBy(l => l.LsId))
                         sb.Append($"  LS age: {l.Age(now)}\n  Options: (No TOS-capability, DC, Upward)\n  LS Type: Summary Links(Network)\n  Link State ID: {l.LsId} (summary Network Number)\n  Advertising Router: {l.Adv}\n  LS Seq Number: {l.Seq:X8}\n  Checksum: 0x{l.Checksum:X}\n  Length: 28\n  Network Mask: /{l.Mask.MaskLen()}\n\tMTID: 0 \tMetric: {l.Metric} \n\n");
                 }
                 else if (type == "nssa-external")
                 {
-                    foreach (var l in c.Net.NssaLsas(p, area))
+                    foreach (var l in c.Net.NssaLsas(p, area).Where(Want))
                         sb.Append($"\n\t\tType-7 AS External Link States (Area {aid})\n\n  LS age: {l.Age(now)}\n  Options: (No TOS-capability, Type 7/5 translation, DC, Upward)\n  LS Type: AS External Link\n  Link State ID: {l.LsId} (External Network Number )\n  Advertising Router: {l.Adv}\n  LS Seq Number: {l.Seq:X8}\n  Checksum: 0x{l.Checksum:X}\n  Length: 36\n  Network Mask: /{l.Mask.MaskLen()}\n\tMetric Type: {l.EType} ({(l.EType == 2 ? "Larger than any link state path" : "Comparable directly to link state metric")})\n\tMTID: 0 \n\tMetric: {l.Metric} \n\tForward Address: {l.Fwd}\n\tExternal Route Tag: {l.Tag}\n\n");
                 }
             }
-            var ext = c.Net.ExternalLsas(p).OrderBy(l => l.LsId).ToList();
+            var ext = c.Net.ExternalLsas(p).Where(Want).OrderBy(l => l.LsId).ToList();
             if (type == null && ext.Count > 0)
             {
                 sb.Append("\n\t\tType-5 AS External Link States\n\nLink ID         ADV Router      Age         Seq#       Checksum Tag\n");

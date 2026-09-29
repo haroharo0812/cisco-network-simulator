@@ -66,6 +66,24 @@ public sealed partial class Network
                 h.Vip ??= vip;
             }
         }
+        // 認証キーの違う HSRP hello を受け取った(同じセグメント・同じグループなのに別グループになった)
+        foreach (var seg in all.Where(h => h.State != "Init").GroupBy(h => (SegOf(h.Iface), h.Cfg.Group, h.Version)))
+        {
+            var keys = seg.Select(h => h.Cfg.AuthMd5 ?? h.Cfg.AuthText ?? "").Distinct().ToList();
+            foreach (var h in seg)
+            {
+                var d = h.Iface.Dev;
+                var logKey = $"hsrpauth:{h.Iface.Name}:{h.Cfg.Group}";
+                var other = seg.FirstOrDefault(x => (x.Cfg.AuthMd5 ?? x.Cfg.AuthText ?? "") != (h.Cfg.AuthMd5 ?? h.Cfg.AuthText ?? ""));
+                if (keys.Count > 1 && other != null)
+                {
+                    if (d.St.Logged.Add(logKey))
+                        Syslog(d, "HSRP-4-BADAUTH", $"Bad authentication from {other.Iface.PrimaryIp}, group {h.Cfg.Group}, remote state {other.State}",
+                            $"{d.Hostname} {h.Iface.Short}: HSRP グループ {h.Cfg.Group} の認証キーが相手({other.Iface.Dev.Hostname})と一致しません。互いの hello を無視するので、両方が Active になります", "HSRP");
+                }
+                else d.St.Logged.Remove(logKey);
+            }
+        }
         // 相手がいない(1 台だけ)グループは自分が Active
         foreach (var h in all.Where(h => h.State == "Listen" && h.ActiveIf == null))
         {

@@ -9,7 +9,9 @@ public sealed class HostShell : Terminal
 {
     public HostShell(Device d) { Dev = d; LoggedIn = true; User = d.P.Pid == "SERVER" ? "Administrator" : "user01"; Priv = 15; }
     public bool LoggedIn;
-    public override string BasePrompt => $@"C:\Users\{User}>";
+    /// <summary>PowerShell を起動している(powershell → exit で戻る)。</summary>
+    public bool Ps;
+    public override string BasePrompt => Ps ? $@"PS C:\Users\{User}> " : $@"C:\Users\{User}>";
     public override int PageLength => 0;
 
     public override string Greeting() => "Microsoft Windows [Version 10.0.26100.4652]\n(c) Microsoft Corporation. All rights reserved.\n\n";
@@ -21,9 +23,21 @@ public sealed class HostShell : Terminal
     {
         var raw = line.Trim();
         if (raw.Length == 0) return "";
+        LastCanonical = System.Text.RegularExpressions.Regex.Replace(raw.ToLowerInvariant(), @"\s+", " ");
         var args = Tokens(raw);
         var cmd = args[0].ToLowerInvariant();
         if (cmd.EndsWith(".exe")) cmd = cmd[..^4];
+        if (cmd == "powershell" && !Ps)
+        {
+            Ps = true;
+            return "Windows PowerShell\nCopyright (C) Microsoft Corporation. All rights reserved.\n\n新機能と改善のために最新の PowerShell をインストールしてください!https://aka.ms/PSWindows\n\n";
+        }
+        if (cmd == "exit" && Ps) { Ps = false; return "\n"; }
+        bool cmdlet = cmd.Contains('-') && Regex.IsMatch(cmd, @"^[a-z]+-[a-z0-9]+$");
+        if (cmdlet && !Ps)
+            return $"'{args[0]}' は、内部コマンドまたは外部コマンド、\n操作可能なプログラムまたはバッチ ファイルとして認識されていません。\n\n";
+        if (Ps && cmdlet && cmd is not ("get-dhcpserverv4scope" or "get-dhcpserverv4lease" or "test-netconnection" or "get-netipaddress" or "resolve-dnsname"))
+            return PsNotFound(args[0]);
         try
         {
             return cmd switch
@@ -40,6 +54,9 @@ public sealed class HostShell : Terminal
                 "getmac" => Getmac(),
                 "get-dhcpserverv4scope" => DhcpScopes(),
                 "get-dhcpserverv4lease" => DhcpLeases(args),
+                "test-netconnection" => TestNet(args),
+                "get-netipaddress" => GetNetIp(),
+                "resolve-dnsname" => Nslookup(new List<string> { "nslookup", args.Count > 1 ? args[1] : "" }),
                 "help" or "/?" => HelpText(),
                 "exit" => Exit(),
                 _ => $"'{args[0]}' は、内部コマンドまたは外部コマンド、\n操作可能なプログラムまたはバッチ ファイルとして認識されていません。\n"
@@ -51,6 +68,52 @@ public sealed class HostShell : Terminal
     string Exit()
     {
         return "";
+    }
+
+    static string PsNotFound(string w) =>
+        $"{w} : 用語 '{w}' は、コマンドレット、関数、スクリプト ファイル、または操作可能なプログラムの名前として認識されません。名前が正しく記述されていることを確認し、パスが含まれている場合はそのパスが正しいことを確認してから、再試行してください。\n" +
+        $"発生場所 行:1 文字:1\n+ {w}\n+ {new string('~', w.Length)}\n    + CategoryInfo          : ObjectNotFound: ({w}:String) [], CommandNotFoundException\n    + FullyQualifiedErrorId : CommandNotFoundException\n \n";
+
+    /// <summary>Test-NetConnection 宛先 [-Port 番号](TCP の到達性、ポートなしは ICMP)。</summary>
+    string TestNet(List<string> args)
+    {
+        if (args.Count < 2) return "";
+        var host = args[1];
+        int k = args.FindIndex(a => a.Equals("-Port", StringComparison.OrdinalIgnoreCase));
+        int port = k >= 0 && k + 1 < args.Count && int.TryParse(args[k + 1], out var pn) ? pn : 0;
+        Ip ip;
+        if (!Ip.TryParse(host, out ip))
+        {
+            var r = Net.ResolveName(Dev, host);
+            if (r == null) return $"警告: Name resolution of {host} failed\n";
+            ip = r.Value;
+        }
+        var (src, _, _) = Network.HostAddr(Dev);
+        var sb = new StringBuilder("\n");
+        sb.Append($"ComputerName     : {host}\nRemoteAddress    : {ip}\n");
+        if (port > 0)
+        {
+            bool ok = src != null && Net.TcpConnect(Dev, ip, port);
+            var target = Net.OwnerOf(ip, "");
+            bool listening = ok && target != null && (target.IsHost ? port is 80 or 443 or 445 or 3389 or 53 or 88 or 389 : port is 22 or 443);
+            if (!listening) sb.Insert(0, $"警告: TCP connect to ({ip} : {port}) failed\n");
+            sb.Append($"RemotePort       : {port}\nInterfaceAlias   : {Dev.Host.AdapterName}\nSourceAddress    : {src}\nTcpTestSucceeded : {(listening ? "True" : "False")}\n\n");
+        }
+        else
+        {
+            var r = Net.Ping(Dev, new PingOpts { Dst = ip, Count = 1 });
+            if (r.Ok == 0) sb.Insert(0, $"警告: Ping to {ip} failed with status: TimedOut\n");
+            sb.Append($"InterfaceAlias         : {Dev.Host.AdapterName}\nSourceAddress          : {src}\nPingSucceeded          : {(r.Ok > 0 ? "True" : "False")}\nPingReplyDetails (RTT) : {(r.Ok > 0 ? Math.Max(1, r.Avg) : 0)} ms\n\n");
+        }
+        return sb.ToString();
+    }
+
+    string GetNetIp()
+    {
+        var (ip, mask, _) = Network.HostAddr(Dev);
+        if (ip == null) return "";
+        var h = Dev.Host;
+        return $"\nIPAddress         : {ip}\nInterfaceIndex    : 12\nInterfaceAlias    : {h.AdapterName}\nAddressFamily     : IPv4\nType              : Unicast\nPrefixLength      : {mask.Value.MaskLen()}\nPrefixOrigin      : {(h.Dhcp ? (h.Apipa && h.LeaseIp == null ? "WellKnown" : "Dhcp") : "Manual")}\nSuffixOrigin      : {(h.Dhcp ? (h.Apipa && h.LeaseIp == null ? "Link" : "Dhcp") : "Manual")}\nAddressState      : Preferred\nValidLifetime     : {(h.Dhcp && h.LeaseIp != null ? "7.23:59:12" : "Infinite ([TimeSpan]::MaxValue)")}\nPreferredLifetime : {(h.Dhcp && h.LeaseIp != null ? "7.23:59:12" : "Infinite ([TimeSpan]::MaxValue)")}\nSkipAsSource      : False\nPolicyStore       : ActiveStore\n\n";
     }
 
     static List<string> Tokens(string s)
@@ -70,7 +133,9 @@ public sealed class HostShell : Terminal
         "  netsh interface ipv4 set address name=\"イーサネット\" static IP マスク ゲートウェイ\n" +
         "  netsh interface ipv4 set address name=\"イーサネット\" source=dhcp\n" +
         "  route print / getmac / hostname / cls\n" +
-        (true ? "  Get-DhcpServerv4Scope / Get-DhcpServerv4Lease -ScopeId <ネットワーク>(DHCP サーバーのみ)\n" : "");
+        "  powershell                                PowerShell を起動(exit でコマンド プロンプトに戻る)\n" +
+        "  (PowerShell)Test-NetConnection 宛先 [-Port 番号] / Get-NetIPAddress / Resolve-DnsName 名前\n" +
+        "  (PowerShell)Get-DhcpServerv4Scope / Get-DhcpServerv4Lease -ScopeId <ネットワーク>(DHCP サーバーのみ)\n";
 
     // ======================= ipconfig =======================
     string Ipconfig(List<string> args)

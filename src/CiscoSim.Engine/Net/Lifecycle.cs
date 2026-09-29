@@ -137,6 +137,8 @@ public sealed partial class Network
     {
         var d = from.Dev;
         var src = SourceFor(d, vrf ?? "", dst);
+        // ip ssh source-interface があれば、そのインターフェースのアドレスから接続する
+        if (d.Os == Os.IosXe && d.Cfg.SshSourceIface != null && d.Find(d.Cfg.SshSourceIface) is Iface si && si.Op.Up && si.PrimaryIp != null) src = si.PrimaryIp;
         var target = OwnerOf(dst, vrf ?? "");
         if (src == null || target == null || target.IsHost && port == 22 || !ProbeTcp(d, src.Value, dst, port) || !ProbeTcp(target, dst, src.Value, port, fromPort: port))
             return "% Connection timed out; remote host not responding\n";

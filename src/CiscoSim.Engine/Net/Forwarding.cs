@@ -109,9 +109,29 @@ public sealed partial class Network
         var src = o.Src ?? o.SrcIf?.PrimaryIp ?? SourceFor(from, o.Vrf, o.Dst);
         if (src == null) return false;
         var p = new Packet { Src = src.Value, Dst = o.Dst, Vrf = o.Vrf, Proto = o.Proto, ProtoNum = o.Proto == "tcp" ? 6 : o.Proto == "udp" ? 17 : 1, DPort = o.DPort, SPort = 40000 };
-        var r = Walk(from, p, sideEffects: false);
-        if (!r.Delivered) return false;
-        var back = Reply(r, p, sideEffects: false);
+        _tmpNat.Clear(); _tmpConn.Clear();
+        try
+        {
+            var r = Walk(from, p, sideEffects: false);
+            if (!r.Delivered) return false;
+            var back = Reply(r, p, sideEffects: false);
+            return back.Delivered && back.To == from;
+        }
+        finally { _tmpNat.Clear(); _tmpConn.Clear(); }
+    }
+
+    /// <summary>TCP の接続を実際に行う(ファイアウォールの接続表・NAT の変換表に記録が残る)。</summary>
+    public bool TcpConnect(Device from, Ip dst, int dport)
+    {
+        var src = SourceFor(from, "", dst);
+        if (src == null) return false;
+        var p = new Packet { Src = src.Value, Dst = dst, Proto = "tcp", ProtoNum = 6, SPort = 49152 + _rng.Next(0, 16000), DPort = dport, Size = 60, Ttl = from.IsHost ? 128 : 255 };
+        var fwd = Walk(from, p, sideEffects: true);
+        LastTrace = fwd;
+        if (!fwd.Delivered) { PacketTraced?.Invoke(fwd, null, from, dst); Changed?.Invoke(); return false; }
+        var back = Reply(fwd, p, sideEffects: true);
+        PacketTraced?.Invoke(fwd, back, from, dst);
+        Changed?.Invoke();
         return back.Delivered && back.To == from;
     }
 

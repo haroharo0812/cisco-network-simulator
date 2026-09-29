@@ -3,6 +3,17 @@ using System.Text.RegularExpressions;
 
 namespace CiscoSim.Engine;
 
+/// <summary>実行したコマンドの記録 1 件。</summary>
+public sealed class JournalEntry
+{
+    public Device Dev;          // コマンドを受け取った機器(SSH 先ならその機器)
+    public string Cmd;          // 入力したとおりの文字列
+    public string Canon;        // 省略なしの形(解析できたときだけ)
+    public string Output;
+    public string Prompt;       // 入力したときのプロンプト
+    public bool Answer;         // パスワードや [confirm] への応答
+}
+
 /// <summary>学習用の実行環境(ネットワーク＋各機器のコンソール)。画面とテストで共通に使う。</summary>
 public sealed class LabContext
 {
@@ -10,9 +21,11 @@ public sealed class LabContext
     readonly Dictionary<Device, ConsoleLine> _consoles = new();
     public bool AutoLogin = true;
     /// <summary>コマンドを実行した記録(採点で「このコマンドを打ったか」を見る)。</summary>
-    public readonly List<(Device Dev, string Cmd, string Output, string Prompt)> Journal = new();
+    public readonly List<JournalEntry> Journal = new();
     public event Action<Device, string> Output;
     public event Action ResetDone;
+
+    (Iface Host, Iface Port) _displaced;
 
     public LabContext(bool loadConfigs = true) { Reset(loadConfigs); }
 
@@ -70,8 +83,11 @@ public sealed class LabContext
         var d = Net[device] ?? throw new ArgumentException("機器がありません: " + device);
         var c = Console(d);
         var prompt = c.Prompt;
+        var t = c.Active;
+        t.LastCanonical = null;
+        bool wasWaiting = t.Waiting;
         var o = c.Submit(command);
-        Journal.Add((c.Active.Dev, command, o, prompt));
+        Journal.Add(new JournalEntry { Dev = t.Dev, Cmd = command, Canon = wasWaiting ? null : t.LastCanonical, Output = o, Prompt = prompt, Answer = wasWaiting });
         Output?.Invoke(d, o);
         return o;
     }
@@ -164,6 +180,34 @@ public sealed class LabContext
                     var why = Net.Dora(host);
                     Net.Touch();
                     return why == null ? "" : $"(操作) DHCP の再取得に失敗: {why}\n";
+                }
+                case "ROGUE":
+                {
+                    // 持ち込みスイッチを指定のポートにつなぐ(既につながっていれば外してから)
+                    var rogue = Net["ROGUE-SW"];
+                    var rp = rogue.Find("GigabitEthernet1/0/1");
+                    if (rp.Link != null) { var old = rp.Link; old.A.Link = null; old.B.Link = null; Net.Links.Remove(old); }
+                    var sw = Net[t[1]];
+                    var port = sw.Find(string.Join(" ", t.Skip(2)));
+                    if (port == null) return "(障害注入) ポートが見つかりません\n";
+                    if (port.Link != null) { var old = port.Link; _displaced = (old.Other(port), port); old.A.Link = null; old.B.Link = null; Net.Links.Remove(old); }
+                    Net.Connect(rogue, rp.Name, sw, port.Name, "持ち込み");
+                    Net.Explain(sw, "FAULT", $"{sw.Hostname} {port.Short} に、社員が持ち込んだスイッチ(工場出荷時の設定)がつながれました");
+                    Net.Touch();
+                    return $"(障害注入) {sw.Hostname} {port.Name} に持ち込みスイッチをつなぎました\n";
+                }
+                case "UNROGUE":
+                {
+                    var rp = Net["ROGUE-SW"].Find("GigabitEthernet1/0/1");
+                    if (rp.Link == null) return "(障害注入) 持ち込みスイッチはつながっていません\n";
+                    var old = rp.Link; var other = old.Other(rp);
+                    old.A.Link = null; old.B.Link = null; Net.Links.Remove(old);
+                    // 持ち込みスイッチの代わりに外していた機器(PC など)をつなぎ直す
+                    if (_displaced.Host != null && _displaced.Port == other && _displaced.Host.Link == null) Net.Connect(_displaced.Host.Dev, _displaced.Host.Name, other.Dev, other.Name);
+                    _displaced = default;
+                    Net.Explain(other.Dev, "FAULT", $"持ち込みスイッチを {other.Dev.Hostname} {other.Short} から外しました");
+                    Net.Touch();
+                    return $"(障害注入) 持ち込みスイッチを外しました\n";
                 }
                 case "HOSTMAC":
                 {

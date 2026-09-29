@@ -316,6 +316,7 @@ public sealed partial class IosSession : Terminal, IParseEnv
         var r = g.Parse(raw, this);
         if (r.Err != ParseErr.None) return ErrorText(raw, r, execMode: true);
         var ctx = new CmdCtx { T = this, Dev = Dev, A = r.Args, Line = raw };
+        LastCanonical = Canonical(r) + (pipe != null ? " | " + pipe : "");
         r.Cmd.Run(ctx);
         var output = ctx.Out.ToString();
         if (pipe != null)
@@ -367,8 +368,12 @@ public sealed partial class IosSession : Terminal, IParseEnv
         return ErrorText(raw, best, execMode: false);
     }
 
+    /// <summary>解析結果を省略なしのコマンド文字列にする。</summary>
+    static string Canonical(ParseResult r) => string.Join(" ", r.Args.Toks.Select(t => t.Node.Kind == TK.Kw ? t.Node.Text : t.Value is IfRef ir ? ir.Canonical : t.Raw));
+
     string RunConfig(ParseResult r, string raw)
     {
+        LastCanonical = Canonical(r);
         var ctx = new CmdCtx { T = this, Dev = Dev, A = r.Args, No = r.Cmd.No, Default = r.Cmd.Default, Line = raw };
         r.Cmd.Run(ctx);
         if (Asa && !LoadingConfig && ctx.ConfigChanged)

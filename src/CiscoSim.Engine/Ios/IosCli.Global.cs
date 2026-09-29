@@ -545,21 +545,24 @@ public static partial class IosCli
         var text = c.A.Str("text");
         char delim = text[0];
         string body;
-        var rest = text[1..];
-        int end = rest.IndexOf(delim);
+        // running-config では Ctrl+C の区切り文字が「^C」と表示される。貼り付けた「^C」も区切りとして扱う
+        bool caretC = text.StartsWith("^C");
+        var rest = caretC ? text[2..] : text[1..];
+        if (caretC) delim = '';
+        int end = caretC ? rest.IndexOf("^C", StringComparison.Ordinal) : rest.IndexOf(delim);
         void Store(string b)
         {
             switch (kind) { case "motd": c.Cfg.BannerMotd = b; break; case "login": c.Cfg.BannerLogin = b; break; default: c.Cfg.BannerExec = b; break; }
-            c.Cfg.BannerDelim = delim == 'c' || delim == 'C' ? '^' : delim;
+            c.Cfg.BannerDelim = delim == 'c' || delim == 'C' || delim == '' ? '^' : delim;
         }
         if (end >= 0) { body = rest[..end]; Store(body); return; }
         // 複数行: 区切り文字が出るまで入力を受け付ける
         var sb = new System.Text.StringBuilder(rest.Length > 0 ? rest + "\n" : "");
-        c.W($"Enter TEXT message.  End with the character '{delim}'.\n");
+        c.W($"Enter TEXT message.  End with the character '{(caretC ? "^C" : delim.ToString())}'.\n");
         Func<string, string> more = null;
         more = line =>
         {
-            int e = line.IndexOf(delim);
+            int e = caretC ? line.IndexOf("^C", StringComparison.Ordinal) : line.IndexOf(delim);
             if (e >= 0)
             {
                 sb.Append(line[..e]);
@@ -665,7 +668,7 @@ public static partial class IosCli
         {
             var p = part.Trim();
             if (p.Length == 0) { c.Wl("% Invalid input detected"); return; }
-            var m = Regex.Match(p, @"^([A-Za-z\-]+)\s*(\d+(?:/\d+)*?)(\d+)\s*(?:-\s*(\d+))?$");
+            var m = Regex.Match(p, @"^([A-Za-z\-]+)\s*((?:\d+/)*)(\d+)\s*(?:-\s*(\d+))?$");
             if (!m.Success) { c.Wl("% Invalid input detected"); return; }
             var type = m.Groups[1].Value;
             var types = c.S.UsableTypes().Where(t => t.Full.StartsWith(type, StringComparison.OrdinalIgnoreCase)).ToList();

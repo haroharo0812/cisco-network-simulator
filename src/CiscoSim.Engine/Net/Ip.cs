@@ -82,7 +82,7 @@ public readonly struct Ip : IComparable<Ip>, IEquatable<Ip>
     }
     public Ip Invert() => new(~V);
     /// <summary>クラスフル境界(A/B/C)のマスク長。</summary>
-    public int ClassfulLen() => (V >> 31) == 0 ? 8 : (V >> 30) == 2 ? 16 : (V >> 29) == 6 ? 24 : 32;
+    public int ClassfulLen() => V == 0 ? 0 : (V >> 31) == 0 ? 8 : (V >> 30) == 2 ? 16 : (V >> 29) == 6 ? 24 : 32;
 }
 
 /// <summary>IPv4 プレフィックス(ネットワーク/長さ)。</summary>

@@ -25,6 +25,8 @@ public abstract class Terminal
     public Terminal Remote;             // この端末から ssh/telnet でつないだ先
     public Terminal Origin;             // つないだ元
     public readonly List<string> History = new();
+    /// <summary>直前に実行したコマンドを省略なしの形にしたもの(採点で使う。例: "sh ip int br" → "show ip interface brief")。</summary>
+    public string LastCanonical;
 
     // 問い返し(Password: / [confirm] / Destination filename [..]? など)
     Func<string, string> _pending;

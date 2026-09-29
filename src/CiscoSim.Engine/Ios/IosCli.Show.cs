@@ -144,6 +144,7 @@ public static partial class IosCli
         S("ip ospf interface [brief]", IosShow.OspfInterface);
         S("ip ospf interface IFACE:if", IosShow.OspfInterface);
         S("ip ospf database [{router|network|summary|asbr-summary|external|nssa-external}:type]", IosShow.OspfDatabase);
+        S("ip ospf database {router|network|summary|asbr-summary|external|nssa-external}:type A.B.C.D:lsid", IosShow.OspfDatabase);
         S("ip ospf border-routers", IosShow.OspfBorder);
         S("ip ospf rib", IosShow.OspfRib, hidden: true);
         Hs("ip ospf", "OSPF information");

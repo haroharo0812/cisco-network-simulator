@@ -4,6 +4,10 @@ namespace CiscoSim.Engine;
 public sealed partial class Network
 {
     static int PortOf(Packet p) => p.Proto == "icmp" ? p.IcmpId : p.SPort;
+
+    /// <summary>到達確認(Probe)の間だけ使う一時的な NAT 変換(状態を残さずに往復を確かめるため)。</summary>
+    readonly List<(Device Dev, NatEntry E)> _tmpNat = new();
+    IEnumerable<NatEntry> NatTable(Device d) => d.St.Nat.Concat(_tmpNat.Where(x => x.Dev == d).Select(x => x.E));
     static int DPortOf(Packet p) => p.Proto == "icmp" ? p.IcmpId : p.DPort;
 
     /// <summary>内側から外側へ: 送信元を変換する。説明文を返す(変換しなければ null)。</summary>
@@ -12,7 +16,7 @@ public sealed partial class Network
         var st = d.St;
         var proto = p.Proto is "tcp" or "udp" or "icmp" ? p.Proto : null;
         // 既存の変換
-        var ex = st.Nat.FirstOrDefault(e => e.InLocal == p.Src && (e.Proto == null || e.Proto == proto && e.InLocalPort == PortOf(p)) && (e.Static || e.OutLocal == p.Dst));
+        var ex = NatTable(d).FirstOrDefault(e => e.InLocal == p.Src && (e.Proto == null || e.Proto == proto && e.InLocalPort == PortOf(p)) && (e.Static || e.OutLocal == p.Dst));
         foreach (var r in d.Cfg.NatRules.Where(r => r.Static))
         {
             if (r.Local != p.Src) continue;
@@ -29,6 +33,7 @@ public sealed partial class Network
                 if (proto != null && !st.Nat.Any(e => !e.Static && e.InLocal == old && e.Proto == proto && e.InLocalPort == PortOf(p) && e.OutLocal == p.Dst))
                     st.Nat.Add(new NatEntry { Proto = proto, InLocal = old, InLocalPort = PortOf(p), InGlobal = global, InGlobalPort = PortOf(p), OutLocal = p.Dst, OutGlobal = p.Dst, OutPort = DPortOf(p), Created = Now, Used = Now });
             }
+            else if (proto != null) _tmpNat.Add((d, new NatEntry { Proto = proto, InLocal = old, InLocalPort = PortOf(p), InGlobal = global, InGlobalPort = PortOf(p), OutLocal = p.Dst, OutGlobal = p.Dst, OutPort = DPortOf(p), Created = Now, Used = Now }));
             return $"静的 NAT で送信元 {old} → {global} に変換";
         }
         if (ex != null && !ex.Static)
@@ -70,11 +75,9 @@ public sealed partial class Network
             var old = p.Src;
             p.Src = global;
             if (proto == "icmp") p.IcmpId = gport; else if (proto != null) p.SPort = gport;
-            if (sideEffects)
-            {
-                st.NatMisses++;
-                st.Nat.Add(new NatEntry { Proto = proto, InLocal = old, InLocalPort = lport, InGlobal = global, InGlobalPort = gport, OutLocal = p.Dst, OutGlobal = p.Dst, OutPort = DPortOf(p), Created = Now, Used = Now });
-            }
+            var ne = new NatEntry { Proto = proto, InLocal = old, InLocalPort = lport, InGlobal = global, InGlobalPort = gport, OutLocal = p.Dst, OutGlobal = p.Dst, OutPort = DPortOf(p), Created = Now, Used = Now };
+            if (sideEffects) { st.NatMisses++; st.Nat.Add(ne); }
+            else _tmpNat.Add((d, ne));
             return $"{(r.Overload || r.Iface != null ? "PAT(overload)" : "動的 NAT")} で送信元 {old} → {global} に変換";
         }
         return null;
@@ -89,7 +92,7 @@ public sealed partial class Network
         if (p.Proto == "icmp" && p.IcmpType is 3 or 11 && p.Embedded is Packet em)
         {
             var eproto = em.Proto is "tcp" or "udp" or "icmp" ? em.Proto : null;
-            var ee = st.Nat.FirstOrDefault(x => x.InGlobal == em.Src && (x.Proto == null || x.Proto == eproto && x.InGlobalPort == PortOf(em)));
+            var ee = NatTable(d).FirstOrDefault(x => x.InGlobal == em.Src && (x.Proto == null || x.Proto == eproto && x.InGlobalPort == PortOf(em)));
             if (ee != null)
             {
                 var old0 = p.Dst;
@@ -101,7 +104,7 @@ public sealed partial class Network
             }
             return null;   // ICMP エラーは ID で照合しない
         }
-        var e = st.Nat.FirstOrDefault(x => !x.Static && x.InGlobal == p.Dst && x.Proto == proto && x.InGlobalPort == DPortOf(p) && x.OutGlobal == p.Src);
+        var e = NatTable(d).FirstOrDefault(x => !x.Static && x.InGlobal == p.Dst && x.Proto == proto && x.InGlobalPort == DPortOf(p) && x.OutGlobal == p.Src);
         if (e != null)
         {
             var old = p.Dst;
