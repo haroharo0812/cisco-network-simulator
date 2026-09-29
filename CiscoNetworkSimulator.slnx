@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CiscoSim.App/CiscoSim.App.csproj" />
+    <Project Path="src/CiscoSim.Engine/CiscoSim.Engine.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CiscoSim.Tests/CiscoSim.Tests.csproj" />
+  </Folder>
+</Solution>
