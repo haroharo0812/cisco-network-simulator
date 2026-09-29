@@ -43,6 +43,7 @@ public sealed class Iface
         get
         {
             if (Kind is not (IfKind.Physical or IfKind.PortChannel)) return false;
+            if (Spec?.Mgmt == true) return false;   // 管理ポート(Catalyst の Gi0/0 など)は常に L3
             if (Dev.Os == Os.Asa || Dev.Os == Os.Windows) return false;
             return Cfg.Switchport ?? Dev.P.IsSwitch;
         }

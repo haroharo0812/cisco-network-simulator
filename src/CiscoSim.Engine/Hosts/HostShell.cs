@@ -228,7 +228,7 @@ public sealed class HostShell : Terminal
         sb.Append($"   デフォルト ゲートウェイ . . . . . . .: {gw}\n");
         if (all)
         {
-            if (h.Dhcp && h.LeaseServer != null) sb.Append($"   DHCP サーバー . . . . . . . . . . . .: {h.LeaseServer}\n");
+            if (h.Dhcp && h.LeaseServer != null && h.LeaseIp != null) sb.Append($"   DHCP サーバー . . . . . . . . . . . .: {h.LeaseServer}\n");
             sb.Append($"   DHCPv6 IAID . . . . . . . . . . . . .: {100000000 + (int)(nic.Mac.V % 99999999)}\n");
             sb.Append($"   DHCPv6 クライアント DUID. . . . . . . .: 00-01-00-01-2E-{(nic.Mac.V >> 8) % 256:X2}-6C-1A-{nic.Mac.ToWindows()}\n");
             if (dns.Count > 0)

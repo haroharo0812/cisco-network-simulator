@@ -429,7 +429,7 @@ public static class IosRun
         if (c.DelayTensUs != null) r.Add("delay " + c.DelayTensUs);
         if (c.Vrf != null) r.Add("vrf forwarding " + c.Vrf);
         bool l2 = i.IsSwitchport;
-        if (d.P.IsSwitch && i.Kind is IfKind.Physical or IfKind.PortChannel && !l2) r.Add("no switchport");
+        if (d.P.IsSwitch && i.Kind is IfKind.Physical or IfKind.PortChannel && !l2 && i.Spec?.Mgmt != true) r.Add("no switchport");
         if (l2)
         {
             if (c.AccessVlan != 1) r.Add("switchport access vlan " + c.AccessVlan);

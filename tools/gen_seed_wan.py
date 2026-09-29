@@ -6,7 +6,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "src", "CiscoSim.Engine", "S
 
 
 def top(name, mgmt_vrf=True, carrier=False):
-    s = f"hostname {name}\n!\n"
+    s = f"service timestamps debug datetime msec localtime show-timezone\nservice timestamps log datetime msec localtime show-timezone\nhostname {name}\n!\n"
     if mgmt_vrf:
         s += "vrf definition Mgmt-intf\n !\n address-family ipv4\n exit-address-family\n !\n address-family ipv6\n exit-address-family\n!\n"
     s += "logging buffered 64000 informational\n"
@@ -331,7 +331,7 @@ ip prefix-list PL-BR2-OUT seq 10 permit 10.255.0.22/32
 
 
 def br1sw():
-    s = "hostname BR1-SW\n!\nlogging buffered 64000 informational\nenable secret 9 {{ENABLE}}\n!\n"
+    s = "service timestamps debug datetime msec localtime show-timezone\nservice timestamps log datetime msec localtime show-timezone\nhostname BR1-SW\n!\nlogging buffered 64000 informational\nenable secret 9 {{ENABLE}}\n!\n"
     s += "aaa new-model\n!\naaa authentication login default local\naaa authorization exec default local\n!\naaa session-id common\n"
     s += "clock timezone JST 9 0\nswitch 1 provision c9200l-24p-4g\n!\nno ip domain lookup\nip domain name corp.example.com\nip name-server 10.2.100.10\n!\n"
     s += "login block-for 120 attempts 5 within 60\nlogin on-failure log\nlogin on-success log\nvtp domain CORP\nvtp mode transparent\n!\n"

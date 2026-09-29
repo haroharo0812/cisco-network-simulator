@@ -105,7 +105,7 @@ def dist(name, n, lo, core1ip, core2ip, prim, sec):
     me = 2 if n == 1 else 3
     other = "HQ-DIST-02" if n == 1 else "HQ-DIST-01"
     primset = [int(x) for x in prim.split(",")]
-    s = "hostname " + name + "\n" + COMMON_TOP
+    s = "service timestamps debug datetime msec localtime show-timezone\nservice timestamps log datetime msec localtime show-timezone\nhostname " + name + "\n" + COMMON_TOP
     s += "vtp domain CORP\nvtp mode transparent\n!\n"
     s += "license boot level network-advantage addon dna-advantage\nmemory free low-watermark processor 176448\ndiagnostic bootup level minimal\n!\n"
     s += "spanning-tree mode rapid-pvst\nspanning-tree extend system-id\n"
@@ -164,7 +164,7 @@ def dist(name, n, lo, core1ip, core2ip, prim, sec):
 
 def core(name, n, lo, links):
     other = "HQ-CORE-02" if n == 1 else "HQ-CORE-01"
-    s = "hostname " + name + "\n" + COMMON_TOP
+    s = "service timestamps debug datetime msec localtime show-timezone\nservice timestamps log datetime msec localtime show-timezone\nhostname " + name + "\n" + COMMON_TOP
     s += "license boot level network-advantage addon dna-advantage\nmemory free low-watermark processor 176448\ndiagnostic bootup level minimal\n!\n"
     s += "spanning-tree mode rapid-pvst\nspanning-tree extend system-id\n!\n"
     s += "username netadmin privilege 15 secret 9 {{SECRET}}\n!\nredundancy\n mode sso\n!\ntransceiver type all\n monitoring\n!\n"

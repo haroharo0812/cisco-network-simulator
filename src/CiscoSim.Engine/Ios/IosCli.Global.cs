@@ -376,6 +376,8 @@ public static partial class IosCli
         g.Cfg("memory free low-watermark processor <1-4294967295>:n", c => { });
         g.Cfg("license boot level {network-advantage|network-essentials}:l [addon {dna-advantage|dna-essentials}]", c => { c.Wl("% use 'write' command to make license boot config take effect on next boot"); });
         g.Cfg("license smart transport {off|smart|callhome}", c => { });
+        g.Cfg("platform qfp utilization monitor load <1-100>:n", c => { });
+        g.Add("license udi pid WORD sn WORD", c => { c.ConfigChanged = false; }, hidden: true);
         g.Cfg("switch <1-16> provision WORD", c => { });
         g.Cfg("boot system LINE:path", c => SetExtra(c, "boot system " + c.A.Str("path"), "boot system"), noPattern: "boot system");
         g.Cfg("system mtu <1500-9198>:m", c => { if (!c.No) c.Wl($"Global Ethernet MTU is set to {c.A.Str("m")} bytes.\nNote: this is the Ethernet payload size, not the total\nEthernet frame size, which includes the Ethernet\nheader/trailer and possibly other tags, such as ISL or\n802.1q tags."); SetExtra(c, "system mtu " + c.A.Str("m"), "system mtu"); }, noPattern: "system mtu");

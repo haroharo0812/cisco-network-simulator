@@ -17,37 +17,37 @@ public static class Topology
         n.Loading = true;
         // ---------------- 機器 ----------------
         // 座標はトポロジー図の位置(0-1)
-        n.AddDevice("HQ-CORE-01", "C9500-24Y4C", "東京本社", "コア", 0.40f, 0.44f);
-        n.AddDevice("HQ-CORE-02", "C9500-24Y4C", "東京本社", "コア", 0.58f, 0.44f);
-        n.AddDevice("HQ-DIST-01", "C9500-48Y4C", "東京本社", "ディストリビューション", 0.36f, 0.64f);
-        n.AddDevice("HQ-DIST-02", "C9500-48Y4C", "東京本社", "ディストリビューション", 0.54f, 0.64f);
-        n.AddDevice("HQ-ACC-01", "C9300-48P", "東京本社", "アクセス(3F 東)", 0.30f, 0.80f);
-        n.AddDevice("HQ-ACC-02", "C9300-48P", "東京本社", "アクセス(3F 西)", 0.60f, 0.80f);
-        n.AddDevice("HQ-WAN-01", "C8300-1N1S-4T2X", "東京本社", "WAN(閉域網・主)", 0.26f, 0.27f);
-        n.AddDevice("HQ-WAN-02", "C8300-1N1S-4T2X", "東京本社", "WAN(閉域網・副)", 0.42f, 0.27f);
-        n.AddDevice("HQ-FW-01", "FPR-3110", "東京本社", "インターネット境界 FW(ASA)", 0.62f, 0.27f);
-        n.AddDevice("HQ-INET-01", "C8300-1N1S-4T2X", "東京本社", "インターネット境界ルーター", 0.72f, 0.15f);
-        n.AddDevice("DC-NX-01", "N9K-C93180YC-FX3", "東京本社 DC", "DC スイッチ(vPC)", 0.78f, 0.58f);
-        n.AddDevice("DC-NX-02", "N9K-C93180YC-FX3", "東京本社 DC", "DC スイッチ(vPC)", 0.92f, 0.58f);
-        n.AddDevice("CARRIER-PE01", "ASR1001-X", "通信事業者", "閉域網(IP-VPN)PE", 0.30f, 0.07f).CarrierOwned = true;
-        n.AddDevice("ISP-A-EDGE01", "ASR1001-X", "ISP", "インターネット接続(ISP-A)", 0.86f, 0.07f).CarrierOwned = true;
-        n.AddDevice("BR1-RTR", "C8200-1N-4T", "大阪支店", "拠点ルーター", 0.08f, 0.24f);
-        n.AddDevice("BR1-SW", "C9200L-24P-4G", "大阪支店", "拠点スイッチ", 0.08f, 0.44f);
-        n.AddDevice("BR2-RTR", "C8200-1N-4T", "名古屋支店", "拠点ルーター", 0.14f, 0.07f);
+        n.AddDevice("HQ-CORE-01", "C9500-24Y4C", "東京本社", "コア", 0.32f, 0.49f);
+        n.AddDevice("HQ-CORE-02", "C9500-24Y4C", "東京本社", "コア", 0.5f, 0.49f);
+        n.AddDevice("HQ-DIST-01", "C9500-48Y4C", "東京本社", "ディストリビューション", 0.27f, 0.665f);
+        n.AddDevice("HQ-DIST-02", "C9500-48Y4C", "東京本社", "ディストリビューション", 0.54f, 0.665f);
+        n.AddDevice("HQ-ACC-01", "C9300-48P", "東京本社", "アクセス(3F 東)", 0.23f, 0.82f);
+        n.AddDevice("HQ-ACC-02", "C9300-48P", "東京本社", "アクセス(3F 西)", 0.57f, 0.82f);
+        n.AddDevice("HQ-WAN-01", "C8300-1N1S-4T2X", "東京本社", "WAN(閉域網・主)", 0.24f, 0.33f);
+        n.AddDevice("HQ-WAN-02", "C8300-1N1S-4T2X", "東京本社", "WAN(閉域網・副)", 0.4f, 0.33f);
+        n.AddDevice("HQ-FW-01", "FPR-3110", "東京本社 境界", "インターネット境界 FW(ASA)", 0.7f, 0.33f);
+        n.AddDevice("HQ-INET-01", "C8300-1N1S-4T2X", "東京本社 境界", "インターネット境界ルーター", 0.7f, 0.08f);
+        n.AddDevice("DC-NX-01", "N9K-C93180YC-FX3", "東京本社 DC", "DC スイッチ(vPC)", 0.79f, 0.53f);
+        n.AddDevice("DC-NX-02", "N9K-C93180YC-FX3", "東京本社 DC", "DC スイッチ(vPC)", 0.93f, 0.53f);
+        n.AddDevice("CARRIER-PE01", "ASR1001-X", "通信事業者", "閉域網(IP-VPN)PE", 0.31f, 0.08f).CarrierOwned = true;
+        n.AddDevice("ISP-A-EDGE01", "ASR1001-X", "ISP", "インターネット接続(ISP-A)", 0.84f, 0.08f).CarrierOwned = true;
+        n.AddDevice("BR1-RTR", "C8200-1N-4T", "大阪支店", "拠点ルーター", 0.05f, 0.42f);
+        n.AddDevice("BR1-SW", "C9200L-24P-4G", "大阪支店", "拠点スイッチ", 0.05f, 0.64f);
+        n.AddDevice("BR2-RTR", "C8200-1N-4T", "名古屋支店", "拠点ルーター", 0.05f, 0.08f);
         // ホスト
-        n.AddDevice("PC-SALES-01", "PC", "東京本社", "営業 PC(VLAN 10)", 0.22f, 0.94f);
-        n.AddDevice("PC-ENG-01", "PC", "東京本社", "技術 PC(VLAN 20)", 0.36f, 0.94f);
-        n.AddDevice("PC-SALES-02", "PC", "東京本社", "営業 PC(VLAN 10)", 0.54f, 0.94f);
-        n.AddDevice("PC-ENG-02", "PC", "東京本社", "技術 PC(VLAN 20)", 0.68f, 0.94f);
-        n.AddDevice("SRV-AD-01", "SERVER", "東京本社 DC", "AD/DNS/DHCP/NTP", 0.78f, 0.80f);
-        n.AddDevice("SRV-FILE-01", "SERVER", "東京本社 DC", "ファイル・サーバー", 0.90f, 0.80f);
-        n.AddDevice("SRV-MGMT-01", "SERVER", "東京本社 DC", "監視(syslog/SNMP)", 0.97f, 0.70f);
-        n.AddDevice("DMZ-WEB-01", "SERVER", "東京本社 DMZ", "公開 Web サーバー", 0.78f, 0.34f);
-        n.AddDevice("PC-BR1-01", "PC", "大阪支店", "支店 PC(VLAN 10)", 0.08f, 0.62f);
-        n.AddDevice("PC-BR2-01", "PC", "名古屋支店", "支店 PC", 0.14f, 0.20f);
-        n.AddDevice("INET-SRV", "SERVER", "インターネット", "外部の Web サーバー", 0.97f, 0.20f);
+        n.AddDevice("PC-SALES-01", "PC", "東京本社", "営業 PC(VLAN 10)", 0.17f, 0.965f);
+        n.AddDevice("PC-ENG-01", "PC", "東京本社", "技術 PC(VLAN 20)", 0.29f, 0.965f);
+        n.AddDevice("PC-SALES-02", "PC", "東京本社", "営業 PC(VLAN 10)", 0.51f, 0.965f);
+        n.AddDevice("PC-ENG-02", "PC", "東京本社", "技術 PC(VLAN 20)", 0.63f, 0.965f);
+        n.AddDevice("SRV-AD-01", "SERVER", "東京本社 DC", "AD/DNS/DHCP/NTP", 0.77f, 0.79f);
+        n.AddDevice("SRV-FILE-01", "SERVER", "東京本社 DC", "ファイル・サーバー", 0.88f, 0.79f);
+        n.AddDevice("SRV-MGMT-01", "SERVER", "東京本社 DC", "監視(syslog/SNMP)", 0.97f, 0.79f);
+        n.AddDevice("DMZ-WEB-01", "SERVER", "東京本社 DMZ", "公開 Web サーバー", 0.84f, 0.33f);
+        n.AddDevice("PC-BR1-01", "PC", "大阪支店", "支店 PC(VLAN 10)", 0.05f, 0.86f);
+        n.AddDevice("PC-BR2-01", "PC", "名古屋支店", "支店 PC", 0.15f, 0.08f);
+        n.AddDevice("INET-SRV", "SERVER", "インターネット", "外部の Web サーバー", 0.97f, 0.08f);
         // 障害注入用: 社員が持ち込んだ家庭用スイッチ(工場出荷時の設定のまま STP を動かしている)
-        var rogue = n.AddDevice("ROGUE-SW", "C9200L-24P-4G", "東京本社", "持ち込みスイッチ(無許可)", 0.46f, 0.97f);
+        var rogue = n.AddDevice("ROGUE-SW", "C9200L-24P-4G", "東京本社", "持ち込みスイッチ(無許可)", 0.4f, 0.965f);
         rogue.Hidden = true;
 
         // ---------------- 配線 ----------------

@@ -266,9 +266,21 @@ public sealed partial class Network
             }
             hops.Add(h);
             if (done) break;
+            if (ttl == maxTtl) break;
             if (hops.Count >= 3 && hops.TakeLast(3).All(x => x.Ip == null) && ttl >= 8 && !d.IsHost && maxTtl == 30) { }
         }
         _icmpId++;
+        // 画面の「パケットの旅」: 宛先に向けた最後の試行(TTL を十分に大きくしたもの)の経路を見せる
+        {
+            var p = icmp ? new Packet { Src = src.Value, Dst = o.Dst, Vrf = o.Vrf, Ttl = 64, IcmpId = _icmpId }
+                         : new Packet { Src = src.Value, Dst = o.Dst, Vrf = o.Vrf, Ttl = 64, Proto = "udp", ProtoNum = 17, SPort = 49152, DPort = 33434 };
+            _tmpNat.Clear(); _tmpConn.Clear();
+            var fwd = Walk(d, p, sideEffects: false);
+            var back = fwd.Delivered ? (icmp ? Reply(fwd, p, sideEffects: false) : IcmpError(fwd.To, fwd.Final ?? p, 3, 3, fwd.ToIf)) : null;
+            _tmpNat.Clear(); _tmpConn.Clear();
+            LastTrace = fwd;
+            PacketTraced?.Invoke(fwd, back, d, o.Dst);
+        }
         Changed?.Invoke();
         return hops;
     }

@@ -32,6 +32,7 @@ public sealed class LabContext
     public void Reset(bool loadConfigs = true)
     {
         _consoles.Clear();
+        _intro.Clear();
         Journal.Clear();
         Net = Topology.Build(loadConfigs);
         IosShow.TerminalsProvider = n => _consoles.Values.SelectMany(c => Chain(c.Root));
@@ -52,12 +53,17 @@ public sealed class LabContext
         var t = Net.NewConsole(d);
         c = new ConsoleLine(d, t);
         _consoles[d] = c;
-        c.Root.Greeting();
-        if (login && AutoLogin) Login(c);
+        var intro = c.Root.Greeting();
+        if (login && AutoLogin) intro += Login(c);
+        _intro[d] = intro;
         return c;
     }
 
     public bool HasConsole(Device d) => _consoles.ContainsKey(d);
+
+    readonly Dictionary<Device, string> _intro = new();
+    /// <summary>コンソールを開いたときの表示(接続の案内とログインのやり取り)。</summary>
+    public string IntroText(Device d) => _intro.TryGetValue(d, out var s) ? s : "";
     public IEnumerable<ConsoleLine> Consoles => _consoles.Values;
 
     /// <summary>ログインの問い返しに答える(Press RETURN → ユーザー名 → パスワード)。応答の文字列を返す。</summary>

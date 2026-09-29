@@ -42,7 +42,7 @@ public sealed partial class Network
     string SegKey(int seg)
     {
         var nets = L2Nodes.Where(n => n.Seg == seg && !n.IsBridge && !n.Ep.Dev.IsHost && n.Ep.PrimaryNet != null).Select(n => n.Ep.PrimaryNet.ToString()).Distinct().OrderBy(x => x);
-        return seg + ":" + string.Join(",", nets);
+        return string.Join(",", nets);   // セグメント番号は収束計算のたびに振り直されるので使わない
     }
 
     /// <summary>ipconfig /renew。結果の説明を返す(失敗なら理由)。</summary>
@@ -50,6 +50,7 @@ public sealed partial class Network
     {
         var h = host.Host;
         var nic = HostNic(host);
+        _prevLease = h.LeaseIp;
         h.LeaseIp = null; h.LeaseGw = null; h.LeaseMask = null; h.LeaseDns.Clear(); h.Apipa = false;
         if (nic == null || !nic.Op.Up) return "メディアが接続されていません";
         var seg = SegOf(nic);
@@ -124,7 +125,7 @@ public sealed partial class Network
         }
         // APIPA
         h.Apipa = true;
-        h.ApipaIp = new Ip(0xA9FE0000u | (uint)((nic.Mac.V >> 8) & 0xFE00) | (uint)(nic.Mac.V & 0xFF) | 0x100);
+        h.ApipaIp = new Ip(0xA9FE0000u | (uint)(((nic.Mac.V >> 8) & 0xFF) % 254 + 1) << 8 | (uint)((nic.Mac.V & 0xFF) % 254 + 1));   // 169.254.1.1 - 169.254.254.254
         var why = string.Join(" / ", reasons.Distinct());
         if (explain) Explain(host, "DHCP", $"{host.Name}: DHCP でアドレスを取得できず APIPA({h.ApipaIp})になりました。理由: {why}");
         return why;
@@ -184,8 +185,11 @@ public sealed partial class Network
         return null;
     }
 
+    Ip? _prevLease;
+
     string Leased(Device host, Ip ip, Ip mask, Ip? gw, List<Ip> dns, string domain, Ip server, int leaseDays, Ip? relay, bool explain, L2Node agentNode)
     {
+        if (_prevLease == ip) explain = false;   // 同じアドレスの更新は知らせない
         var h = host.Host;
         h.LeaseIp = ip; h.LeaseMask = mask; h.LeaseGw = gw; h.LeaseDns = new List<Ip>(dns); h.LeaseDomain = domain; h.LeaseServer = server;
         h.LeaseObtained = Now; h.LeaseExpires = Now.AddDays(leaseDays); h.Apipa = false;
